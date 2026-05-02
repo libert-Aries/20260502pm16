@@ -9,7 +9,7 @@ import re
 from tkinter import (
     Tk, Frame, Button, Label, Entry, Checkbutton, Listbox,
     filedialog, ttk, IntVar, StringVar, BooleanVar,
-    Scrollbar, Toplevel, Canvas, Message
+    Scrollbar, Toplevel, Canvas, Message, LabelFrame
 )
 from tkinter.messagebox import showinfo, showerror, askyesno, showwarning
 from typing import List, Dict, Any, Optional, Tuple
