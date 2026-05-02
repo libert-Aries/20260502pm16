@@ -217,9 +217,10 @@ class FileItem:
         获取新文件名（带扩展名）
         
         Returns:
-            str: 如果设置了new_name则返回新文件名，否则返回原文件名
+            str: 如果设置了new_name（包括空字符串）则返回新文件名，否则返回原文件名
         """
-        if self.new_name:
+        # 使用 is not None 来判断，空字符串 "" 也是有效的设置
+        if self.new_name is not None:
             return self.new_name + self.ext
         return self.original_name
     
