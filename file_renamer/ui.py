@@ -362,13 +362,13 @@ class FileRenamerUI:
         # 大小筛选
         self.lbl_size = Label(self.frame_filter, text="文件大小:")
         
-        frame_size = Frame(self.frame_filter)
-        self.lbl_min_size = Label(frame_size, text="最小:")
-        self.entry_min_size = Entry(frame_size, textvariable=self.var_min_size, width=8)
-        self.lbl_size_unit1 = Label(frame_size, text="KB")
-        self.lbl_max_size = Label(frame_size, text="  最大:")
-        self.entry_max_size = Entry(frame_size, textvariable=self.var_max_size, width=8)
-        self.lbl_size_unit2 = Label(frame_size, text="KB")
+        self.frame_size = Frame(self.frame_filter)
+        self.lbl_min_size = Label(self.frame_size, text="最小:")
+        self.entry_min_size = Entry(self.frame_size, textvariable=self.var_min_size, width=8)
+        self.lbl_size_unit1 = Label(self.frame_size, text="KB")
+        self.lbl_max_size = Label(self.frame_size, text="  最大:")
+        self.entry_max_size = Entry(self.frame_size, textvariable=self.var_max_size, width=8)
+        self.lbl_size_unit2 = Label(self.frame_size, text="KB")
         
         # 文件名模式
         self.lbl_name_pattern = Label(self.frame_filter, text="文件名模式:")
@@ -539,7 +539,7 @@ class FileRenamerUI:
         self.cmb_filter_ext.pack(pady=2)
         self.lbl_size.pack(anchor='w', pady=2)
         
-        frame_size.pack(fill='x', pady=2)
+        self.frame_size.pack(fill='x', pady=2)
         self.lbl_min_size.pack(side='left')
         self.entry_min_size.pack(side='left', padx=2)
         self.lbl_size_unit1.pack(side='left')
