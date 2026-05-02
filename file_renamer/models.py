@@ -6,12 +6,13 @@
 
 import os
 from datetime import datetime
+from typing import List, Dict, Any, Optional
 
 
 class RenameHistory:
     """
     重命名历史记录类
-    用于保存重命名操作历史，支持撤销功能
+    用于保存重命名操作历史，支持多步撤销功能
     """
     
     def __init__(self, max_size: int = 10):
@@ -21,26 +22,47 @@ class RenameHistory:
         Args:
             max_size: 最大保存历史记录数量，默认为10
         """
-        self.history = []
+        self.history: List[Dict[str, Any]] = []
         self.max_size = max_size
     
-    def add_record(self, old_names: list, new_names: list, folder_path: str):
+    def add_record(
+        self, 
+        old_names: List[str], 
+        new_names: List[str], 
+        folder_path: str,
+        description: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         添加重命名记录
         
         Args:
-            old_names: 原始文件名列表
-            new_names: 新文件名列表
+            old_names: 原始文件名列表（重命名前）
+            new_names: 新文件名列表（重命名后）
             folder_path: 文件夹路径
+            description: 操作描述（如"添加前缀 img_"）
+            
+        Returns:
+            Dict: 新添加的记录
         """
         if len(self.history) >= self.max_size:
             self.history.pop(0)
         
-        self.history.append({
+        # 自动生成描述
+        if description is None:
+            description = f"重命名 {len(old_names)} 个文件"
+        
+        record = {
+            'id': len(self.history),
+            'timestamp': datetime.now(),
             'old_names': old_names.copy(),
             'new_names': new_names.copy(),
-            'folder_path': folder_path
-        })
+            'folder_path': folder_path,
+            'description': description,
+            'file_count': len(old_names)
+        }
+        
+        self.history.append(record)
+        return record
     
     def has_history(self) -> bool:
         """
@@ -51,32 +73,97 @@ class RenameHistory:
         """
         return len(self.history) > 0
     
-    def get_last_record(self) -> dict or None:
+    def get_history_count(self) -> int:
+        """
+        获取历史记录数量
+        
+        Returns:
+            int: 历史记录数量
+        """
+        return len(self.history)
+    
+    def get_all_records(self) -> List[Dict[str, Any]]:
+        """
+        获取所有历史记录（用于显示历史列表）
+        
+        Returns:
+            List[Dict]: 历史记录列表，按时间倒序（最新的在前）
+        """
+        # 返回副本，防止外部修改
+        return [record.copy() for record in reversed(self.history)]
+    
+    def get_last_record(self) -> Optional[Dict[str, Any]]:
         """
         获取最后一条记录（不弹出）
         
         Returns:
-            dict or None: 最后一条历史记录，没有则返回None
+            Optional[Dict]: 最后一条历史记录，没有则返回None
         """
         if self.has_history():
-            return self.history[-1]
+            return self.history[-1].copy()
         return None
     
-    def pop_last_record(self) -> dict or None:
+    def get_record_at(self, index_from_end: int) -> Optional[Dict[str, Any]]:
+        """
+        获取指定位置的记录（从末尾开始数）
+        
+        Args:
+            index_from_end: 从末尾开始的索引（0=最后一条，1=倒数第二条，...）
+            
+        Returns:
+            Optional[Dict]: 历史记录，索引无效则返回None
+        """
+        if 0 <= index_from_end < len(self.history):
+            actual_index = len(self.history) - 1 - index_from_end
+            return self.history[actual_index].copy()
+        return None
+    
+    def pop_last_record(self) -> Optional[Dict[str, Any]]:
         """
         弹出最后一条记录（撤销后从历史中移除）
         
         Returns:
-            dict or None: 最后一条历史记录，没有则返回None
+            Optional[Dict]: 最后一条历史记录，没有则返回None
         """
         if self.has_history():
             return self.history.pop()
         return None
     
+    def pop_record_at(self, index_from_end: int) -> Optional[Dict[str, Any]]:
+        """
+        弹出指定位置的记录（用于撤销任意一步）
+        
+        注意：撤销中间的记录可能会影响后续记录的顺序！
+        正确的多步撤销应该从最新的开始逐步撤销
+        
+        Args:
+            index_from_end: 从末尾开始的索引
+            
+        Returns:
+            Optional[Dict]: 历史记录
+        """
+        if 0 <= index_from_end < len(self.history):
+            actual_index = len(self.history) - 1 - index_from_end
+            return self.history.pop(actual_index)
+        return None
+    
     def clear(self):
         """清空所有历史记录"""
         self.history.clear()
-
+    
+    def format_record_display(self, record: Dict[str, Any]) -> str:
+        """
+        格式化历史记录用于显示
+        
+        Args:
+            record: 历史记录字典
+            
+        Returns:
+            str: 格式化的显示字符串
+        """
+        time_str = record['timestamp'].strftime('%H:%M:%S')
+        return f"[{time_str}] {record['description']} ({record['file_count']} 个文件)"
+    
 
 class FileItem:
     """
