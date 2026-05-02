@@ -836,49 +836,89 @@ class FileRenamerUI:
         """
         执行撤销操作
         
+        重要：如果选择撤销不是最新的操作，需要同时撤销该操作之后的所有操作。
+        因为后续操作可能已经修改了文件名，导致之前的操作无法直接撤销。
+        
+        例如：
+        - 操作1: A→1, B→2
+        - 操作2: 1→X, 2→Y
+        要撤销操作1，必须先撤销操作2，否则文件 1, 2 不存在。
+        
         Args:
-            index_from_end: 从末尾开始的索引（0=最新）
-            record: 历史记录
+            index_from_end: 从末尾开始的索引（0=最新，1=倒数第二，...）
+            record: 选中的历史记录
         """
-        # 检查索引是否有效
-        if index_from_end != 0:
-            showwarning(
-                "操作提示",
-                "由于您选择撤销的不是最新的操作，\n"
-                "后续的历史记录将无法正确撤销。\n\n"
-                "建议从最新的操作开始依次撤销。"
+        total_steps = index_from_end + 1
+        
+        # 如果不是最新的操作，需要确认多步撤销
+        if index_from_end > 0:
+            msg = (
+                f"您选择撤销第 {index_from_end + 1} 步操作。\n\n"
+                f"⚠️ 重要提示：\n"
+                f"由于之后的 {index_from_end} 步操作可能已修改了文件名，\n"
+                f"必须同时撤销之后的所有操作才能正确恢复。\n\n"
+                f"📋 撤销计划：\n"
+                f"  总共撤销 {total_steps} 步操作\n"
+                f"  从最新的操作开始，依次撤销到您选择的操作\n\n"
+                f"确定继续吗？"
             )
+            if not askyesno("确认多步撤销", msg):
+                return
         
-        # 执行撤销
-        success_count, error_count, errors = BatchRenamer.execute_undo(
-            old_names=record['old_names'],
-            new_names=record['new_names'],
-            folder_path=record['folder_path']
-        )
+        # 依次撤销每一步，从最新的开始
+        total_success = 0
+        total_error = 0
+        all_errors = []
+        steps_actual = 0
         
-        # 移除历史记录（以及之后的所有记录，因为它们可能无效了）
-        if index_from_end == 0:
-            # 撤销最新的，只弹出这一条
+        for step in range(total_steps):
+            # 获取最新的记录
+            last_record = self.history.get_last_record()
+            if not last_record:
+                break
+            
+            steps_actual += 1
+            
+            # 执行撤销
+            success_count, error_count, errors = BatchRenamer.execute_undo(
+                old_names=last_record['old_names'],
+                new_names=last_record['new_names'],
+                folder_path=last_record['folder_path']
+            )
+            
+            total_success += success_count
+            total_error += error_count
+            all_errors.extend(errors)
+            
+            # 无论成功失败，都移除这条记录
+            # （如果失败了，记录可能已不一致，继续使用会有问题）
             self.history.pop_last_record()
-        else:
-            # 撤销中间的，清空所有后续记录（简化处理）
-            showwarning(
-                "历史记录已清空",
-                "由于撤销了中间的操作，\n"
-                "所有历史记录已被清空以防止混乱。"
-            )
-            self.history.clear()
         
         # 更新按钮状态
         if not self.history.has_history():
             self.btn_undo.config(state='disabled')
         
-        # 刷新
+        # 刷新文件列表
         if self.folder_path == record['folder_path']:
             self._load_files()
         
         # 显示结果
-        self._show_undo_result(success_count, error_count, errors)
+        if total_steps > 1:
+            result_msg = (
+                f"多步撤销完成！\n"
+                f"已撤销 {steps_actual} 步操作\n"
+                f"成功: {total_success} 个文件"
+            )
+            if total_error > 0:
+                result_msg += f"\n失败: {total_error} 个文件"
+            
+            if total_error > 0:
+                showerror("多步撤销结果", result_msg)
+            else:
+                showinfo("多步撤销结果", result_msg)
+        else:
+            # 单步撤销，使用原有显示逻辑
+            self._show_undo_result(total_success, total_error, all_errors)
     
     # ===== 辅助方法 =====
     
