@@ -138,6 +138,10 @@ class BatchRenamer:
         """
         检测重命名冲突
         
+        检测两种冲突：
+        1. 多个文件重命名到同一个新文件名（内部冲突）
+        2. 新文件名已存在于文件夹中，且该文件不会被重命名（外部冲突）
+        
         Args:
             file_items: FileItem 对象列表
             
@@ -146,6 +150,16 @@ class BatchRenamer:
             - 冲突映射: {新文件名: [原文件名1, 原文件名2, ...]}
             - 冲突警告列表: 人类可读的警告信息
         """
+        # 收集所有原始文件名
+        original_names = {item.original_name for item in file_items}
+        
+        # 收集"会被重命名的原文件名"
+        # （如果某个文件会被重命名，那么它的原名将被"释放"）
+        renamed_originals: Set[str] = set()
+        for item in file_items:
+            if item.is_changed():
+                renamed_originals.add(item.original_name)
+        
         # 统计每个新文件名出现的次数
         name_count: Dict[str, List[str]] = {}
         
@@ -156,16 +170,28 @@ class BatchRenamer:
                     name_count[new_name] = []
                 name_count[new_name].append(item.original_name)
         
-        # 找出冲突（出现次数 > 1 的新文件名）
         conflicts: Dict[str, List[str]] = {}
         warnings: List[str] = []
         
         for new_name, old_names in name_count.items():
+            # 类型1：多个文件重命名到同一个新名（内部冲突）
             if len(old_names) > 1:
-                conflicts[new_name] = old_names
+                conflicts[new_name] = old_names.copy()
                 warnings.append(
-                    f"冲突: {len(old_names)} 个文件将重命名为 '{new_name}': "
+                    f"[内部冲突] {len(old_names)} 个文件将重命名为 '{new_name}': "
                     f"{', '.join(old_names[:3])}{'...' if len(old_names) > 3 else ''}"
+                )
+            
+            # 类型2：新文件名已存在，且该文件不会被重命名（外部冲突）
+            # 场景：文件夹中有 C.jpg（不会被重命名），用户想把 A.jpg 重命名为 C.jpg
+            if new_name in original_names and new_name not in renamed_originals:
+                if new_name not in conflicts:
+                    conflicts[new_name] = []
+                conflicts[new_name].extend(old_names)
+                
+                warnings.append(
+                    f"[外部冲突] 目标文件 '{new_name}' 已存在且不会被重命名，"
+                    f"但 {len(old_names)} 个文件将重命名为它"
                 )
         
         return conflicts, warnings
